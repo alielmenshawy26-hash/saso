@@ -57,9 +57,10 @@ main{position:relative;z-index:1}
 </header>
 <style>
 #focus{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card);border-radius:18px;padding:14px 20px;margin-bottom:18px}
-#time{font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);min-width:112px}#mode{flex:1 1 180px}
+#time{font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);min-width:112px}#mode{flex:1 1 180px}.len{display:flex;align-items:center;gap:6px;color:var(--muted)}.len input{width:72px;text-align:center}
 </style>
 <section id="focus"><div id="time">25:00</div><div id="mode"><strong id="modeName">Focus time</strong><div class="sub" id="rounds">0 rounds today</div></div>
+<label class="len">Focus <input id="focusMin" type="number" inputmode="numeric" min="1" max="180"> min</label><label class="len">Break <input id="breakMin" type="number" inputmode="numeric" min="1" max="60"> min</label>
 <button type="button" class="primary" id="go">Start</button><button type="button" id="reset">Reset</button><button type="button" id="skip">Skip</button></section>
 <style>
 #add{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}#title{flex:1 1 240px;background:var(--card)}#due{background:var(--card)}
@@ -202,7 +203,10 @@ $('lecture').onclick=()=>{const title=$('title').value.trim();if(!ready)return;i
   const items=['Attend or watch the lecture','Read the slides and textbook','Read the statute articles','Study the court judgments','Write summary notes','Solve a practice case','Review again after 3 days'].map(text=>({id:uid(),text,done:false}));
   const t={id:uid(),title,due:$('due').value,items,created:Date.now()};$('title').value='';$('due').value='';commit(t)};
 
-const FOCUS=25*60,BREAK=5*60,ROUNDS='saso-rounds';
+const ROUNDS='saso-rounds',LENGTHS=ROUNDS+'-lengths';
+let FOCUS=25*60,BREAK=5*60;
+try{const l=JSON.parse(localStorage.getItem(LENGTHS));if(l?.f>0&&l?.b>0){FOCUS=l.f*60;BREAK=l.b*60}}catch{}
+$('focusMin').value=FOCUS/60;$('breakMin').value=BREAK/60;
 let resting=false,left=FOCUS,end=0,audio=null,count=0;
 try{const r=JSON.parse(localStorage.getItem(ROUNDS));if(r?.day===today())count=r.n}catch{}
 function paint(){
@@ -220,6 +224,14 @@ $('go').onclick=()=>{try{audio=audio||new (window.AudioContext||window.webkitAud
   end=end?0:Date.now()+left*1000;paint()};
 $('reset').onclick=()=>{end=0;left=resting?BREAK:FOCUS;paint()};
 $('skip').onclick=()=>next(false);
+function setLength(input,isBreak,most){
+  const n=Math.min(most,Math.max(1,Math.round(Number(input.value))||(isBreak?5:25)));input.value=n;
+  if(isBreak)BREAK=n*60;else FOCUS=n*60;
+  try{localStorage.setItem(LENGTHS,JSON.stringify({f:FOCUS/60,b:BREAK/60}))}catch{}
+  if(resting===isBreak){end=0;left=n*60;paint()}
+}
+$('focusMin').onchange=e=>setLength(e.target,false,180);
+$('breakMin').onchange=e=>setLength(e.target,true,60);
 setInterval(()=>{if(!end)return;left=Math.max(0,Math.round((end-Date.now())/1000));if(!left){chime();next(true)}else paint()},250);
 paint();
 
