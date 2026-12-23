@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Saso">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Saso law board</title>
+<meta name="claude:search" content="A law student study planner with a focus timer, exam countdowns and lecture checklists, with legal symbols floating in the background.">
+<style>
+/* layout: clock and overall ring on top, then a grid of task cards */
+:root{--bg:#0e1730;--card:#18244a;--ink:#f4efe2;--muted:#b6bdd6;--line:#33426f;--accent:#d4af52;--done:#5fcf96;--late:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#24366e,transparent 45%),radial-gradient(circle at 100% 30%,#3a2752,transparent 40%),var(--bg);min-height:100vh;color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1200px;margin:0 auto;padding:28px 20px 80px}
+input,button{font:inherit;color:inherit}input{background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+button{cursor:pointer;border:1px solid var(--line);background:transparent;border-radius:8px;padding:8px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#14203f}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (pointer:coarse){button,input{min-height:44px}li input{min-height:0;width:22px;height:22px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>main{padding-top:calc(28px + env(safe-area-inset-top));padding-bottom:calc(80px + env(safe-area-inset-bottom))}</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:center;margin-bottom:24px}
+#clock{font-size:clamp(56px,9vw,96px);font-weight:200;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#hello{font-size:22px;margin:8px 0 0}#date,#status,.sub{color:var(--muted)}
+.overall{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:18px;padding:18px 24px}
+.ring{width:108px;height:108px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p,0)*1%),var(--line) 0);display:grid;place-items:center}
+.ring b{width:86px;height:86px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:24px}
+</style>
+<style>
+#ju{text-align:center;margin-bottom:18px}#ju h1{margin:0;font:700 clamp(48px,10vw,84px)/1.1 "Snell Roundhand","Segoe Script",cursive;color:var(--accent)}
+#ju p{margin:0;color:var(--muted)}#ju svg{width:100%;max-width:520px;height:50px}
+#ecg{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-dasharray:600;animation:beat 3s linear infinite}
+@keyframes beat{from{stroke-dashoffset:600}to{stroke-dashoffset:-600}}
+</style>
+<style>
+.rule{display:flex;align-items:center;justify-content:center;gap:14px;color:var(--accent);font-size:24px}
+.rule::before,.rule::after{content:"";height:2px;width:min(200px,30vw);background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+#sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#sky span{position:absolute;top:100%;opacity:.28;animation:fly linear infinite}
+@keyframes fly{to{transform:translate(var(--dx),-125vh) rotate(var(--turn))}}
+main{position:relative;z-index:1}
+</style>
+<div id="sky" aria-hidden="true"></div>
+<div id="ju"><h1>Saso</h1><p>⚖️ Future lawyer's study board</p>
+<div class="rule" aria-hidden="true">§</div></div>
+<header>
+  <div><div id="clock">--:--</div><p id="hello">Welcome</p><div id="date"></div></div>
+  <div class="overall"><div class="ring" id="ring"><b id="total">0%</b></div><div><strong>Overall</strong><div class="sub" id="counts">No tasks yet</div></div></div>
+</header>
+<style>
+#focus{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card);border-radius:18px;padding:14px 20px;margin-bottom:18px}
+#time{font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);min-width:112px}#mode{flex:1 1 180px}
+</style>
+<section id="focus"><div id="time">25:00</div><div id="mode"><strong id="modeName">Focus time</strong><div class="sub" id="rounds">0 rounds today</div></div>
+<button type="button" class="primary" id="go">Start</button><button type="button" id="reset">Reset</button><button type="button" id="skip">Skip</button></section>
+<style>
+#add{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}#title{flex:1 1 240px;background:var(--card)}#due{background:var(--card)}
+#status{min-height:22px;font-size:13px;margin-bottom:10px}
+</style>
+<form id="add">
+  <input id="title" dir="auto" placeholder="Subject or lecture, e.g. Contract law" aria-label="Task title" maxlength="120">
+  <input id="due" type="date" aria-label="Exam date (optional)" title="Exam date">
+  <button class="primary" id="addBtn" disabled>Add task</button>
+  <button type="button" id="lecture">📜 Add lecture</button>
+</form>
+<div id="status" role="status">Loading your list…</div>
+<style>
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+.card{background:var(--card);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;border-top:4px solid var(--accent)}
+.card.complete{border-top-color:var(--done)}
+.head{display:flex;justify-content:space-between;gap:10px}.head h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+.pct{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}.complete .pct{color:var(--done)}
+.meta{font-size:13px;color:var(--muted)}.meta.late{color:var(--late);font-weight:600}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);transition:width .25s}.complete .bar i{background:var(--done)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+li label{display:flex;gap:10px;flex:1;cursor:pointer;overflow-wrap:anywhere;min-width:0}li input{width:17px;height:17px;margin-top:3px;accent-color:var(--done);flex:none}
+li.done span{text-decoration:line-through;color:var(--muted)}
+.x{border:0;padding:0 8px;color:var(--muted)}
+.notes{width:100%;resize:vertical;min-height:70px;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(420px,92vw);padding:18px}
+dialog form{display:flex;flex-direction:column;gap:10px}dialog::backdrop{background:#0008}.actions{display:flex;justify-content:flex-end;gap:8px}.foot{display:flex;gap:16px}
+.req{display:flex;gap:6px}.req input{flex:1}
+.del{align-self:flex-start;border:0;padding:0;font-size:13px;color:var(--muted)}
+.empty{grid-column:1/-1;border:2px dashed var(--line);border-radius:16px;padding:28px;text-align:center;color:var(--muted)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;display:flex;gap:14px;align-items:center}
+#toast[hidden]{display:none}#toast button{color:var(--bg)}
+</style>
+<div id="grid"></div>
+</main>
+<dialog id="dlg"><form id="editForm">
+  <strong id="dlgHead">Edit</strong>
+  <input id="editText" dir="auto" aria-label="Text" required>
+  <input id="editDue" type="date" aria-label="Due date">
+  <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save</button></div>
+</form></dialog>
+<div id="toast" hidden><span id="msg"></span><button id="undo">Undo</button></div>
+<script>
+['⚖️','📜','🏛️','📚','🔨','§','🧑‍⚖️','🖋️'].flatMap(x=>[x,x]).forEach((x,i)=>{
+  const e=document.createElement('span');e.textContent=x;const t=18+(i*7)%17;
+  e.style.cssText='left:'+((i*37)%97)+'%;font-size:'+(22+(i*11)%26)+'px;color:#d4af52;animation-duration:'+t+'s;animation-delay:-'+((i*13)%t)+'s;--dx:'+((i%2?1:-1)*(20+(i*9)%60))+'px;--turn:'+((i%2?1:-1)*30)+'deg';
+  document.getElementById('sky').append(e)});
+(()=>{
+const $=id=>document.getElementById(id), KEY='saso-board-v1';
+const tasks=new Map(), cards=new Map(), queue=new Map(), pending=new Map();
+let save=null, ready=false;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const today=()=>new Date().toLocaleDateString('en-CA');
+
+function tick(){
+  const d=new Date(),h=d.getHours();
+  $('clock').textContent=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  $('hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', Saso';
+  $('date').textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+tick();setInterval(tick,10000);
+
+const pct=t=>t.items.length?Math.round(t.items.filter(i=>i.done).length/t.items.length*100):0;
+
+function makeCard(id){
+  const c=el('section','card'), head=el('div','head'), h=el('h2'), p=el('span','pct'), meta=el('div','meta'),
+    bar=el('div','bar'), fill=el('i'), ul=el('ul'), form=el('form','req'), input=el('input'), add=el('button',null,'Add'), del=el('button','del','Delete task'), notes=el('textarea','notes');
+  notes.id='notes-'+id;notes.dir='auto';notes.placeholder='Notes';notes.setAttribute('aria-label','Notes');notes.maxLength=5000;
+  let wait;const keep=()=>{clearTimeout(wait);const t=tasks.get(id);if(t&&(t.notes||'')!==notes.value){t.notes=notes.value;commit(t)}};
+  notes.oninput=()=>{clearTimeout(wait);wait=setTimeout(keep,700)};notes.onchange=keep;
+  h.dir='auto';input.dir='auto';input.id='req-'+id;input.placeholder='Add a requirement';input.setAttribute('aria-label','New requirement');input.maxLength=300;del.type='button';
+  const foot=el('div','foot'), edit=el('button','del','Edit title and date');edit.type='button';foot.append(edit,del);
+  edit.onclick=()=>{const t=tasks.get(id);openEdit('Edit task',t.title,t.due||'',(title,due)=>{const cur=tasks.get(id);if(cur){cur.title=title;cur.due=due;commit(cur)}})};
+  head.append(h,p);bar.append(fill);form.append(input,add);c.append(head,meta,bar,ul,form,notes,foot);
+  form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;const t=tasks.get(id);t.items.push({id:uid(),text,done:false});input.value='';commit(t)};
+  del.onclick=()=>{const t=tasks.get(id);remove(id);offerUndo('Task deleted',()=>commit(t))};
+  return {c,h,p,meta,fill,ul,input,notes};
+}
+
+function countdown(due,complete){
+  const days=Math.round((new Date(due+'T12:00')-new Date(today()+'T12:00'))/864e5);
+  if(complete)return 'ready 🎉';
+  return days<0?'exam date passed':days===0?'exam is today 🍀':days===1?'exam tomorrow':days+' days to exam';
+}
+function fillCard(t,v){
+  const n=pct(t), done=t.items.filter(i=>i.done).length, complete=t.items.length>0&&n===100;
+  v.c.classList.toggle('complete',complete);v.h.textContent=t.title;v.p.textContent=n+'%';v.fill.style.width=n+'%';
+  const late=t.due&&t.due<today()&&!complete;
+  v.meta.className='meta'+(late?' late':'');
+  v.meta.textContent=(t.items.length?done+' of '+t.items.length+' requirements':'No requirements yet')+(t.due?' · '+countdown(t.due,complete):'');
+  if(document.activeElement!==v.notes)v.notes.value=t.notes||'';
+  const focused=document.activeElement?.dataset?.item;
+  v.ul.replaceChildren(...t.items.map(item=>{
+    const li=el('li',item.done?'done':''), label=el('label'), box=el('input'), span=el('span',null,item.text), x=el('button','x','×');
+    box.type='checkbox';box.checked=item.done;box.dataset.item=item.id;span.dir='auto';x.type='button';x.setAttribute('aria-label','Delete requirement');
+    box.onchange=()=>{item.done=box.checked;commit(t)};
+    x.onclick=()=>{const at=t.items.indexOf(item);t.items.splice(at,1);commit(t);offerUndo('Requirement deleted',()=>{const cur=tasks.get(t.id);if(cur){cur.items.splice(at,0,item);commit(cur)}})};
+    label.append(box,span);const ed=el('button','x','✎');ed.type='button';ed.setAttribute('aria-label','Edit requirement');
+    ed.onclick=()=>openEdit('Edit requirement',item.text,null,text=>{const cur=tasks.get(t.id),it=cur?.items.find(i=>i.id===item.id);if(it){it.text=text;commit(cur)}});
+    li.append(label,ed,x);return li;
+  }));
+  if(focused)v.ul.querySelector('[data-item="'+focused+'"]')?.focus();
+}
+
+let onSave=null;
+function openEdit(head,text,due,fn){
+  onSave=fn;$('dlgHead').textContent=head;$('editText').value=text;$('editText').maxLength=due===null?300:120;
+  $('editDue').hidden=due===null;$('editDue').value=due||'';$('dlg').showModal();
+}
+$('cancel').onclick=()=>$('dlg').close();
+$('editForm').onsubmit=e=>{e.preventDefault();const text=$('editText').value.trim();if(!text)return;$('dlg').close();onSave?.(text,$('editDue').value)};
+
+function render(){
+  const list=[...tasks.values()].sort((a,b)=>a.created-b.created), grid=$('grid');
+  for(const [id,v] of cards)if(!tasks.has(id)){v.c.remove();cards.delete(id)}
+  grid.querySelector('.empty')?.remove();
+  for(const t of list){
+    let v=cards.get(t.id);
+    if(!v){v=makeCard(t.id);cards.set(t.id,v);grid.append(v.c)}
+    fillCard(t,v);
+  }
+  if(ready&&!list.length)grid.append(el('div','empty','Nothing here yet, Saso. Type a lecture name and tap Add lecture to get a ready study checklist, or Add task to write your own.'));
+  const all=list.flatMap(t=>t.items), done=all.filter(i=>i.done).length, n=all.length?Math.round(done/all.length*100):0;
+  $('total').textContent=n+'%';$('ring').style.setProperty('--p',n);
+  $('counts').textContent=list.length?list.length+(list.length===1?' task · ':' tasks · ')+done+' of '+all.length+' requirements done':'No tasks yet';
+}
+
+function commit(t){tasks.set(t.id,t);render();save(t.id)}
+function remove(id){tasks.delete(id);render();save(id)}
+
+let undoFn=null,timer;
+function offerUndo(msg,fn){undoFn=fn;$('msg').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,6000)}
+$('undo').onclick=()=>{$('toast').hidden=true;undoFn?.();undoFn=null};
+
+$('add').onsubmit=e=>{e.preventDefault();const title=$('title').value.trim();if(!title||!ready)return;
+  const t={id:uid(),title,due:$('due').value,items:[],created:Date.now()};$('title').value='';$('due').value='';commit(t);cards.get(t.id).input.focus()};
+
+$('lecture').onclick=()=>{const title=$('title').value.trim();if(!ready)return;if(!title){$('title').focus();$('status').textContent='Type the lecture name first.';return}
+  const items=['Attend or watch the lecture','Read the slides and textbook','Read the statute articles','Study the court judgments','Write summary notes','Solve a practice case','Review again after 3 days'].map(text=>({id:uid(),text,done:false}));
+  const t={id:uid(),title,due:$('due').value,items,created:Date.now()};$('title').value='';$('due').value='';commit(t)};
+
+const FOCUS=25*60,BREAK=5*60,ROUNDS='saso-rounds';
+let resting=false,left=FOCUS,end=0,audio=null,count=0;
+try{const r=JSON.parse(localStorage.getItem(ROUNDS));if(r?.day===today())count=r.n}catch{}
+function paint(){
+  $('time').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+  $('modeName').textContent=resting?'Court is in recess, drink water 💧':'Focus time 📚';
+  $('rounds').textContent=count+(count===1?' round today':' rounds today');
+  $('go').textContent=end?'Pause':'Start';
+}
+function chime(){try{const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+1.2);o.start();o.stop(audio.currentTime+1.2)}catch{}}
+function next(finished){
+  if(finished&&!resting){count++;try{localStorage.setItem(ROUNDS,JSON.stringify({day:today(),n:count}))}catch{}}
+  resting=!resting;left=resting?BREAK:FOCUS;end=0;paint();
+}
+$('go').onclick=()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}
+  end=end?0:Date.now()+left*1000;paint()};
+$('reset').onclick=()=>{end=0;left=resting?BREAK:FOCUS;paint()};
+$('skip').onclick=()=>next(false);
+setInterval(()=>{if(!end)return;left=Math.max(0,Math.round((end-Date.now())/1000));if(!left){chime();next(true)}else paint()},250);
+paint();
+
+function start(note){ready=true;$('addBtn').disabled=false;$('status').textContent=note;render()}
+
+function useLocal(){
+  try{(JSON.parse(localStorage.getItem(KEY))||[]).forEach(t=>tasks.set(t.id,t))}catch{}
+  save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...tasks.values()]))}catch{$('status').textContent='This browser cannot save your list.'}};
+  start('Saved on this device only.');
+}
+
+useLocal();
+
+const hot=window.claude?.hot;
+hot?.snapshot(()=>Object.fromEntries([...document.querySelectorAll('main input:not([type=checkbox])')].filter(i=>i.value).map(i=>[i.id,i.value])));
+const restore=d=>{let tries=0;const go=()=>{if(!ready&&tries++<100)return setTimeout(go,100);for(const k in d||{})if($(k))$(k).value=d[k]};go()};
+hot?.ready?hot.ready(restore):restore(hot?.data);
+})();
+</script>
+</body>
+</html>
