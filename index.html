@@ -23,6 +23,19 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#14203f
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <style>main{padding-top:calc(28px + env(safe-area-inset-top));padding-bottom:calc(80px + env(safe-area-inset-bottom))}</style>
+<style>
+input,textarea{font-size:16px!important}
+.ring{flex:none}
+html{-webkit-text-size-adjust:100%}
+@media (max-width:480px){
+main{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+header{justify-content:center;text-align:center}header>div:first-child,.overall{width:100%}
+#focus{justify-content:center;padding:14px}.len{gap:4px}.len input{width:58px}
+#go,#reset,#skip{flex:1}
+#due,#addBtn,#lecture{flex:1 1 40%}#due{flex-basis:100%;min-width:0}
+#grid li{align-items:center}#grid li label{align-items:center}#grid li input[type=checkbox]{margin-top:0}
+}
+</style>
 </head>
 <body>
 <main>
