@@ -36,6 +36,7 @@ header{justify-content:center;text-align:center}header>div:first-child,.overall{
 #grid li{align-items:center}#grid li label{align-items:center}#grid li input[type=checkbox]{margin-top:0}
 }
 </style>
+<style>[hidden]{display:none!important}.head{align-items:center}.head h2{flex:1}.head .solo{width:26px;height:26px;min-height:0;flex:none;accent-color:var(--done)}.card.ticked h2{text-decoration:line-through;color:var(--muted)}</style>
 </head>
 <body>
 <main>
@@ -137,7 +138,7 @@ function tick(){
 }
 tick();setInterval(tick,10000);
 
-const pct=t=>t.items.length?Math.round(t.items.filter(i=>i.done).length/t.items.length*100):0;
+const pct=t=>t.items.length?Math.round(t.items.filter(i=>i.done).length/t.items.length*100):t.done?100:0;
 
 function makeCard(id){
   const c=el('section','card'), head=el('div','head'), h=el('h2'), p=el('span','pct'), meta=el('div','meta'),
@@ -148,10 +149,15 @@ function makeCard(id){
   h.dir='auto';input.dir='auto';input.id='req-'+id;input.placeholder='Add a requirement';input.setAttribute('aria-label','New requirement');input.maxLength=300;del.type='button';
   const foot=el('div','foot'), edit=el('button','del','Edit title and date');edit.type='button';foot.append(edit,del);
   edit.onclick=()=>{const t=tasks.get(id);openEdit('Edit task',t.title,t.due||'',(title,due)=>{const cur=tasks.get(id);if(cur){cur.title=title;cur.due=due;commit(cur)}})};
-  head.append(h,p);bar.append(fill);form.append(input,add);c.append(head,meta,bar,ul,form,notes,foot);
+  const tick=el('input','solo'), more=el('button','del','+ Add details'), view={};
+  tick.type='checkbox';tick.setAttribute('aria-label','Task done');more.type='button';
+  tick.onchange=()=>{const t=tasks.get(id);t.done=tick.checked;commit(t)};
+  more.onclick=()=>{view.open=true;render();input.focus()};
+  foot.prepend(more);
+  head.append(tick,h,p);bar.append(fill);form.append(input,add);c.append(head,meta,bar,ul,form,notes,foot);
   form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;const t=tasks.get(id);t.items.push({id:uid(),text,done:false});input.value='';commit(t)};
   del.onclick=()=>{const t=tasks.get(id);remove(id);offerUndo('Task deleted',()=>commit(t))};
-  return {c,h,p,meta,fill,ul,input,notes};
+  return Object.assign(view,{c,h,p,meta,bar,form,fill,ul,input,notes,tick,more});
 }
 
 function countdown(due,complete){
@@ -160,11 +166,14 @@ function countdown(due,complete){
   return days<0?'exam date passed':days===0?'exam is today 🍀':days===1?'exam tomorrow':days+' days to exam';
 }
 function fillCard(t,v){
-  const n=pct(t), done=t.items.filter(i=>i.done).length, complete=t.items.length>0&&n===100;
+  const n=pct(t), done=t.items.filter(i=>i.done).length, complete=n===100;
+  const simple=!t.items.length, closed=simple&&!t.notes&&!v.open;
+  v.tick.hidden=!simple;v.tick.checked=!!t.done;v.p.hidden=simple;v.bar.hidden=simple;v.meta.hidden=simple&&!t.due;
+  v.form.hidden=v.notes.hidden=closed;v.more.hidden=!closed;v.c.classList.toggle('ticked',simple&&!!t.done);
   v.c.classList.toggle('complete',complete);v.h.textContent=t.title;v.p.textContent=n+'%';v.fill.style.width=n+'%';
   const late=t.due&&t.due<today()&&!complete;
   v.meta.className='meta'+(late?' late':'');
-  v.meta.textContent=(t.items.length?done+' of '+t.items.length+' requirements':'No requirements yet')+(t.due?' · '+countdown(t.due,complete):'');
+  v.meta.textContent=[t.items.length?done+' of '+t.items.length+' requirements':'',t.due?countdown(t.due,complete):''].filter(Boolean).join(' · ');
   if(document.activeElement!==v.notes)v.notes.value=t.notes||'';
   const focused=document.activeElement?.dataset?.item;
   v.ul.replaceChildren(...t.items.map(item=>{
@@ -197,9 +206,9 @@ function render(){
     fillCard(t,v);
   }
   if(ready&&!list.length)grid.append(el('div','empty','Nothing here yet, Saso. Type a lecture name and tap Add lecture to get a ready study checklist, or Add task to write your own.'));
-  const all=list.flatMap(t=>t.items), done=all.filter(i=>i.done).length, n=all.length?Math.round(done/all.length*100):0;
+  const all=list.flatMap(t=>t.items.length?t.items:[{done:!!t.done}]), done=all.filter(i=>i.done).length, n=all.length?Math.round(done/all.length*100):0;
   $('total').textContent=n+'%';$('ring').style.setProperty('--p',n);
-  $('counts').textContent=list.length?list.length+(list.length===1?' task · ':' tasks · ')+done+' of '+all.length+' requirements done':'No tasks yet';
+  $('counts').textContent=list.length?list.length+(list.length===1?' task · ':' tasks · ')+done+' of '+all.length+' done':'No tasks yet';
 }
 
 function commit(t){tasks.set(t.id,t);render();save(t.id)}
@@ -210,7 +219,7 @@ function offerUndo(msg,fn){undoFn=fn;$('msg').textContent=msg;$('toast').hidden=
 $('undo').onclick=()=>{$('toast').hidden=true;undoFn?.();undoFn=null};
 
 $('add').onsubmit=e=>{e.preventDefault();const title=$('title').value.trim();if(!title||!ready)return;
-  const t={id:uid(),title,due:$('due').value,items:[],created:Date.now()};$('title').value='';$('due').value='';commit(t);cards.get(t.id).input.focus()};
+  const t={id:uid(),title,due:$('due').value,items:[],created:Date.now()};$('title').value='';$('due').value='';commit(t)};
 
 $('lecture').onclick=()=>{const title=$('title').value.trim();if(!ready)return;if(!title){$('title').focus();$('status').textContent='Type the lecture name first.';return}
   const items=['Attend or watch the lecture','Read the slides and textbook','Read the statute articles','Study the court judgments','Write summary notes','Solve a practice case','Review again after 3 days'].map(text=>({id:uid(),text,done:false}));
