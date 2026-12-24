@@ -228,7 +228,9 @@ function paint(){
   $('rounds').textContent=count+(count===1?' round today':' rounds today');
   $('go').textContent=end?'Pause':'Start';
 }
-function chime(){try{const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+1.2);o.start();o.stop(audio.currentTime+1.2)}catch{}}
+function chime(){try{audio.resume();[0,.45].forEach(at=>[[1,.3],[2,.15],[2.76,.1],[5.4,.04]].forEach(([mult,vol])=>{
+  const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;o.connect(g);g.connect(audio.destination);o.frequency.value=988*mult;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+1.6/Math.sqrt(mult));o.start(t);o.stop(t+1.7)}))}catch{}}
 function next(finished){
   if(finished&&!resting){count++;try{localStorage.setItem(ROUNDS,JSON.stringify({day:today(),n:count}))}catch{}}
   resting=!resting;left=resting?BREAK:FOCUS;end=0;paint();
